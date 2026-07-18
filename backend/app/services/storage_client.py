@@ -31,6 +31,21 @@ class StorageClientService:
         provider = settings.CLOUD_PROVIDER.lower()
         bucket_name = settings.STORAGE_BUCKET_NAME
         
+        # Check if we are running in local mock development mode
+        # or if GCS/AWS credential environment variables are missing
+        import os
+        is_mock_env = (
+            settings.AI_API_KEY == "mock-key-for-local-development"
+            or (provider == "gcp" and not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"))
+            or (provider == "aws" and not os.environ.get("AWS_ACCESS_KEY_ID"))
+        )
+
+        if is_mock_env:
+            logger.info("Local development or missing credentials detected. Bypassing GCS/S3 remote calls.")
+            mock_url = f"https://storage.googleapis.com/{bucket_name}/{file_name}?GoogleAccessId=developer@receipt-ai.iam.gserviceaccount.com&Expires={int(datetime.datetime.now().timestamp() + 900)}&Signature=mock_signature"
+            logger.info("Generated simulated signed storage link.")
+            return mock_url
+
         logger.info(f"Targeting storage upload with provider: {provider} to bucket: {bucket_name}")
 
         # 1. Google Cloud Storage Path
